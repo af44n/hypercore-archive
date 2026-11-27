@@ -1,0 +1,14 @@
+{
+  "name": "hypercore-archive",
+  "version": "0.0.0",
+  "description": "hypercore with an extension to keep and replicate all fork branches too",
+  "main": "index.js",
+  "scripts": {
+    "test": "node test/scenarios.js"
+  },
+  "dependencies": {
+    "hypercore": "11.40.3",
+    "b4a": "^1.9.0"
+  },
+  "license": "MIT"
+}
