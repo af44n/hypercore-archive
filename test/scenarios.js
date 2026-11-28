@@ -9,7 +9,11 @@
 // 3. a new reader can still get a fork 0 block from the writer
 // 4. the writer signs other blocks for lengths it signed already, same fork. a reader that had the first version
 //    learns the second one too and can read both
-// the freeze (hypercore freezes a core that gets 2 valid trees for the same length) isnt in here yet
+// 5. the same, but the second version comes from another reader. hypercore freezes a copy that sees 2 signed trees
+//    for the same length, and a frozen copy hands out no blocks. the archive should keep both and keep serving
+// 6. right after such a rewrite the writer can still serve a new reader. on hypercore a writer that replicated before
+//    keeps old tree nodes in its cache (the cache key has the fork, which didnt change), so the new reader gets a
+//    proof that doesnt match the signature, till the writer reopens
 const fs = require('fs')
 const os = require('os')
 const path = require('path')
@@ -25,6 +29,8 @@ async function main () {
   await drop_in()
   await old_fork()
   await same_fork()
+  await from_another_reader()
+  await fresh_reader()
 }
 
 async function drop_in () {
@@ -77,6 +83,60 @@ async function same_fork () {
   console.log(`   reader after meeting the writer again: length ${r.length} fork ${r.fork} closed ${r.closed}`)
   show(`4. the reader knows both trees (forks() ${forks}) and reads block 3 of the second one: ${block}`, has(forks, 0, 4, first) && has(forks, 0, 6, second) && block === 's' && !r.closed)
   await close(w, r)
+}
+
+async function from_another_reader () {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hypercore-archive-'))
+  dirs.push(dir)
+  let w = new Hypercore(dir)
+  await w.ready()
+  await w.append(blocks('a b c d'))
+  const r1 = await core(w.key)
+  let links = link(w, r1)
+  await r1.update({ wait: true })
+  await r1.download({ start: 0, end: 4 }).done()
+  const first = hex(await w.treeHash(4))
+  unlink(links)
+  await w.truncate(1, { fork: 0 })
+  await w.append(blocks('p q r s t'))
+  const second = hex(await w.treeHash(6))
+  // reopen so the writer serves the new tree (scenario 6 is about why)
+  await w.close()
+  w = new Hypercore(dir)
+  await w.ready()
+  const r2 = await core(w.key)
+  links = link(w, r2)
+  await r2.update({ wait: true })
+  await r2.download({ start: 0, end: 6 }).done()
+  unlink(links)
+  link(r1, r2) // r1 has the first tree, r2 the second, the writer is gone
+  await sleep(2000)
+  const r3 = await core(w.key)
+  link(r1, r3) // a new reader that only reaches r1
+  const served = await attempt(() => r3.get(2, { timeout: 3000 }))
+  const forks = await attempt(() => r1.forks())
+  console.log(`   r1 after meeting r2: frozen ${!!r1.core.header.frozen}, a new reader that only reaches r1 got block 2: ${served}`)
+  show(`5. r1 doesnt freeze, keeps serving (${served}) and knows both trees (forks() ${forks})`, !r1.core.header.frozen && served === 'c' && has(forks, 0, 4, first) && has(forks, 0, 6, second))
+  await close(w, r1, r2, r3)
+}
+
+async function fresh_reader () {
+  const w = await core()
+  await w.append(blocks('a b c d'))
+  const r1 = await core(w.key)
+  const links = link(w, r1)
+  await r1.update({ wait: true })
+  unlink(links)
+  await w.truncate(1, { fork: 0 })
+  await w.append(blocks('p q r s t'))
+  const r2 = await core(w.key)
+  let error = null
+  r2.on('verification-error', err => { error = err.code })
+  link(w, r2)
+  await Promise.race([r2.update({ wait: true }), sleep(3000)])
+  const block = await attempt(() => r2.get(2, { timeout: 2000 }))
+  show(`6. right after the rewrite a new reader gets the new tree from the writer: length ${r2.length}, block 2 ${block}${error ? ', ' + error : ''}`, r2.length === 6 && block === 'q')
+  await close(w, r1, r2)
 }
 
 /***************************************
