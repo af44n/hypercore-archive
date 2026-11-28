@@ -25,7 +25,9 @@ await core.forks()                // every tree this core has seen, [{ fork, len
 await core.get(2, { hash })       // block 2 of the tree with that root hash, from storage or from a peer that has it
 ```
 
-everything else is plain hypercore
+everything else is plain hypercore, with 2 things that behave differently even where the api is the same
+- a copy that gets a second tree for a length keeps both and keeps serving, it doesnt freeze (scenario 5)
+- after a same fork rewrite a writer never serves proofs from the old tree nodes (scenario 6)
 
 ## the scenarios
 
