@@ -10,7 +10,8 @@ what it guarantees and the api are in [README.md](README.md), the scenarios in `
 
 - the keypair never has to be in corestore or hypercore. hypercore 11 already gives what to sign (`signable(length, fork)`) and takes a signature made outside (`append(blocks, { signature })`)
 - so a signer outside (a browser extension, another device, the other signers of a multisig) gets the signable, signs it, and the blocks go in with that signature
-- not tried yet. how to get the signable of blocks that arent appended yet (maybe a named session first, then commit) is open
+- `test/outside-signing.js` shows it on plain hypercore 11. the core only gets the public key, the blocks go into a named session first, its `signable()` gets signed outside, and `commit(session, { signature })` takes it. a signature from another key is refused, a reader with only the key reads the blocks
+- 2 things to know. without the public key hypercore makes a keypair of its own, its not a signer of the manifest but the core says its writable. and for a manifest core the signature has to be wrapped like hypercore wraps it (`assemble` from `hypercore/lib/multisig`, not exported, hyper-multisig uses it the same way)
 
 ## keeping every tree
 
@@ -29,5 +30,4 @@ what it guarantees and the api are in [README.md](README.md), the scenarios in `
 
 ## open questions
 
-- how the signable of blocks that arent appended yet gets made without a hypercore patch
 - how much storage the old trees take, and if they can ever be dropped

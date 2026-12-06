@@ -24,8 +24,10 @@ const core = new Hypercore(dir, { manifest })     // always from a manifest, one
 await core.forks()                // every tree this core has seen, [{ fork, length, hash }], also the ones a peer kept
 await core.get(2, { hash })       // block 2 of the tree with that root hash, from storage or from a peer that has it
 const tree = core.checkout({ hash })              // a session on one tree, to try a branch and move to another
-const signable = await core.signable(length, fork) // what to sign, the keypair can stay outside
-await core.append(block, { signature })           // with a signature made outside, like hyper-multisig
+const batch = core.session({ name: 'outside' })   // new blocks go into a session first
+await batch.append(block)
+const signable = await batch.signable()           // what to sign, the keypair stays outside
+await core.commit(batch, { signature })           // the signature made outside, like hyper-multisig (test/outside-signing.js)
 ```
 
 the names arent final. how it could work inside is in [DESIGN.md](DESIGN.md)
