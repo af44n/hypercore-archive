@@ -25,7 +25,7 @@ what it guarantees and the api are in [README.md](README.md), the scenarios in `
 
 ## what it doesnt do
 
-- decide which tree is the real one. thats the layer on top, [autocore](https://github.com/af44n/p2p-news-app/blob/fc081f1c67c0c8a58c4e079b0853a9d7181222f3/lib/node_modules/autocore/DESIGN.md) for example
+- decide which tree is the real one. thats the layer on top, [autocore](https://github.com/af44n/p2p-news-app/blob/8100412ca8f873f2f76e1f6a4b08a19ca57cf2a2/lib/node_modules/autocore/DESIGN.md) for example
 
 ## open questions
 
